@@ -47,6 +47,11 @@ post_install do |installer|
   end
   installer.pods_project.targets.each do |target|
       flutter_additional_ios_build_settings(target)
+      # firebase_messaging and firebase_crashlytics include Firebase.h, which is not a modular header.
+      # With use_frameworks! Xcode 16 stops the build unless this setting is YES.
+      target.build_configurations.each do |config|
+          config.build_settings['CLANG_ALLOW_NON_MODULAR_INCLUDES_IN_FRAMEWORK_MODULES'] = 'YES'
+      end
   end
 end
 
