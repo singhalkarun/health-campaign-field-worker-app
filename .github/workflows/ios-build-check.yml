@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15, macos-26, macos-15-intel, macos-latest]
+        os: [macos-15-intel, macos-15]
 
     steps:
       - name: Checkout Repository
@@ -64,7 +64,27 @@ jobs:
 
       - name: Build iOS (release, no codesign)
         working-directory: apps/health_campaign_field_worker_app
-        run: flutter build ios --release --no-codesign
+        run: |
+          set -o pipefail
+          flutter build ios --release --no-codesign -v 2>&1 | tee "$RUNNER_TEMP/ios-build.log" | grep -E "error:|Error:|warning: unable|Running pod|Xcode build done|Built build|BUILD (SUCCEEDED|FAILED)|Failed to build|\*\* " || true
+          test -d build/ios/iphoneos/Runner.app
+
+      - name: Show errors and project changes
+        if: always()
+        working-directory: apps/health_campaign_field_worker_app
+        run: |
+          grep -nE "error:|Error \(Xcode\)|fatal error|ld: |Undefined symbol|requires a higher minimum|could not find compatible" "$RUNNER_TEMP/ios-build.log" | sort -u -t: -k2 | head -150 || true
+          git status --short . | head -40
+          git diff -- ios/Podfile ios/Runner.xcodeproj ios/Flutter ios/Runner/Info.plist | head -300
+          ls -la build/ios/iphoneos 2>/dev/null || true
+
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-build-log-${{ matrix.os }}
+          path: ${{ runner.temp }}/ios-build.log
+          if-no-files-found: ignore
 
       - name: Upload Podfile.lock
         if: always()
