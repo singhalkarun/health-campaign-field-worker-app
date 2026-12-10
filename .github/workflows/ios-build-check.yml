@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15, macos-26, macos-15-intel, macos-14]
+        os: [macos-15, macos-26, macos-15-intel, macos-latest]
 
     steps:
       - name: Checkout Repository
@@ -73,3 +73,39 @@ jobs:
           name: Podfile.lock-${{ matrix.os }}
           path: apps/health_campaign_field_worker_app/ios/Podfile.lock
           if-no-files-found: ignore
+
+  bootstrap-check:
+    name: Bootstrap check on Linux (no iOS build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.22.2'
+          channel: 'stable'
+          cache: true
+      - name: Create Environment Configuration
+        run: |
+          cat > apps/health_campaign_field_worker_app/.env << EOF
+          BASE_URL="https://hcm-lab.digit.org/"
+          MDMS_API_PATH="mdms-v2/v2/_search"
+          TENANT_ID="demo"
+          ACTIONS_API_PATH="access/v1/actions/mdms/_get"
+          HIERARCHY_TYPE="ADMIN"
+          ENV_NAME="DEV"
+          SYNC_DOWN_RETRY_COUNT=3
+          RETRY_TIME_INTERVAL=5
+          CONNECT_TIMEOUT=120000
+          RECEIVE_TIMEOUT=120000
+          SEND_TIMEOUT=120000
+          CHECK_BANDWIDTH_API="/health-project/check/bandwidth"
+          EOF
+      - name: Install Project Dependencies
+        working-directory: apps/health_campaign_field_worker_app
+        run: flutter pub get
+      - name: Generate Code
+        working-directory: apps/health_campaign_field_worker_app
+        run: dart run build_runner build --delete-conflicting-outputs
