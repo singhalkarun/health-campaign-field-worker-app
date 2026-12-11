@@ -26,6 +26,9 @@ class AppLocalizations {
   // reads (e.g. debugging), but the fast path routes through this map.
   static final Map<String, String> _messagesByCode = <String, String>{};
 
+  // Language of the strings in [_messagesByCode].
+  static String? _loadedLocaleTag;
+
   // English fallbacks for the pre-login flow (language selection + login).
   // The DB fetch that populates _messagesByCode only runs after a locale is
   // picked, so without these the first paint shows raw i18 codes like
@@ -84,13 +87,22 @@ class AppLocalizations {
       ..clear()
       ..addAll(listOfLocalizations);
 
-    _messagesByCode
-      ..clear()
-      ..addEntries(
-        listOfLocalizations.map((l) => MapEntry(l.code, l.message)),
-      );
+    // The query above uses the filter in LocalizationParams, and many pages
+    // make that filter narrow (one module, a list of codes). A reload with a
+    // narrow filter must not remove the strings of other modules: the page on
+    // the screen can need them (seen on iOS after a return from Settings: the
+    // text changed to label codes). So add the new rows to the strings in
+    // memory. Start again only when the language changes.
+    final localeTag = locale.toString();
+    if (_loadedLocaleTag != localeTag) {
+      _messagesByCode.clear();
+      _loadedLocaleTag = localeTag;
+    }
+    _messagesByCode.addEntries(
+      listOfLocalizations.map((l) => MapEntry(l.code, l.message)),
+    );
 
-    return _localizedStrings.isNotEmpty;
+    return _messagesByCode.isNotEmpty;
   }
 
   String translate(String localizedValues) {
