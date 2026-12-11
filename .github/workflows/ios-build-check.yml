@@ -78,6 +78,21 @@ jobs:
           git diff -- ios/Podfile ios/Runner.xcodeproj ios/Flutter ios/Runner/Info.plist | head -300
           ls -la build/ios/iphoneos 2>/dev/null || true
 
+      - name: Package unsigned IPA
+        working-directory: apps/health_campaign_field_worker_app
+        run: |
+          mkdir -p "$RUNNER_TEMP/ipa/Payload"
+          cp -R build/ios/iphoneos/Runner.app "$RUNNER_TEMP/ipa/Payload/"
+          cd "$RUNNER_TEMP/ipa" && zip -qry hcm-lab-unsigned.ipa Payload
+          ls -la hcm-lab-unsigned.ipa
+
+      - name: Upload unsigned IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: hcm-lab-unsigned-ipa
+          path: ${{ runner.temp }}/ipa/hcm-lab-unsigned.ipa
+          compression-level: 0
+
       - name: Upload build log
         if: always()
         uses: actions/upload-artifact@v4

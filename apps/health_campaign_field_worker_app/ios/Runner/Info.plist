@@ -15,6 +15,14 @@
 	<true/>
 	<key>io.flutter.embedded_views_preview</key>
 <true/>
+<key>NSPhotoLibraryUsageDescription</key>
+<string>The app needs the photo library to attach pictures</string>
+<key>NSMicrophoneUsageDescription</key>
+<string>The camera screen can ask for the microphone</string>
+<key>NSBluetoothAlwaysUsageDescription</key>
+<string>The app uses Bluetooth to share data with a device near you</string>
+<key>NSLocalNetworkUsageDescription</key>
+<string>The app uses the local network to share data with a device near you</string>
 <key>NSCameraUsageDescription</key>
 <string>This app needs camera access to scan QR codes</string>
 	<key>CFBundleDevelopmentRegion</key>
