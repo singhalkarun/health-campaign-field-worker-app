@@ -47,6 +47,9 @@ class _PermissionsScreenState extends LocalizedState<PermissionsPage> {
   // Platform-specific visibility flags
   bool showNearbyWifiDevices = false;
   bool showBluetoothScan = false;
+  // Battery optimisation is an Android-only permission. On iOS the
+  // permission plugin always reports it as denied, so it must not be required.
+  bool showIgnoreBatteryOptimizations = false;
 
   // Config from permission_handler_config
   Map<String, dynamic>? screenConfig;
@@ -141,6 +144,7 @@ class _PermissionsScreenState extends LocalizedState<PermissionsPage> {
 
     // Handle platform-specific permissions
     if (Platform.isAndroid) {
+      showIgnoreBatteryOptimizations = true;
       final androidInfo = await DeviceInfoPlugin().androidInfo;
       if (androidInfo.version.sdkInt >= 33) {
         showNearbyWifiDevices = true;
@@ -165,6 +169,10 @@ class _PermissionsScreenState extends LocalizedState<PermissionsPage> {
       showBluetoothScan = false;
       requiredPermissions.remove(Permission.nearbyWifiDevices);
       requiredPermissions.remove(Permission.bluetoothScan);
+      // Android-only: on iOS its status is always "denied" and a request
+      // always returns "permanentlyDenied", which blocked Continue forever.
+      showIgnoreBatteryOptimizations = false;
+      requiredPermissions.remove(Permission.ignoreBatteryOptimizations);
     }
 
     setState(() {});
@@ -384,6 +392,8 @@ class _PermissionsScreenState extends LocalizedState<PermissionsPage> {
             result = showNearbyWifiDevices;
           } else if (key == 'showBluetoothScan') {
             result = showBluetoothScan;
+          } else if (key == 'showIgnoreBatteryOptimizations') {
+            result = showIgnoreBatteryOptimizations;
           }
           // Apply negation if present
           return isNegated ? !result : result;

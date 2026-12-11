@@ -140,6 +140,7 @@ final dynamic permission_handler_config = {
             },
             {
               "format": "card",
+              "visible": "{{ context.showIgnoreBatteryOptimizations }}",
               "children": [
                 {
                   "format": "row",
