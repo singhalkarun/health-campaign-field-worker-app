@@ -587,6 +587,23 @@ class LocalSqlDataStore extends _$LocalSqlDataStore {
     ''');
   }
 
+  /// LAB DIAGNOSTICS (iOS test build): text that describes the last
+  /// [migrateToEncrypted] check. Shown on the database error screen.
+  static String lastMigrationDiagnostics = '';
+
+  static String _labFileInfo(File f) {
+    try {
+      if (!f.existsSync()) return '${p.basename(f.path)}: absent';
+      final raf = f.openSync();
+      final head = raf.readSync(16);
+      raf.closeSync();
+      final plain = String.fromCharCodes(head.take(15)) == 'SQLite format 3';
+      return '${p.basename(f.path)}: ${f.lengthSync()} bytes, header ${plain ? 'PLAIN' : 'not plain'}';
+    } catch (e) {
+      return '${p.basename(f.path)}: info error $e';
+    }
+  }
+
   /// Flag to track if SQLCipher library has been initialized
   static bool _sqlCipherInitialized = false;
 
@@ -676,6 +693,23 @@ class LocalSqlDataStore extends _$LocalSqlDataStore {
     // Initialize SQLCipher library
     _initializeSqlCipher();
 
+    final diag = StringBuffer();
+    diag.writeln(_labFileInfo(dbFile));
+    diag.writeln(_labFileInfo(File('${dbFile.path}-wal')));
+    diag.writeln(_labFileInfo(File('${dbFile.path}-shm')));
+    diag.writeln('key length: ${encryptionKey.length}');
+    try {
+      final mem = sqlite3.sqlite3.openInMemory();
+      final cv = mem.select('PRAGMA cipher_version;');
+      diag.writeln('cipher_version: ${cv.isEmpty ? 'EMPTY (not SQLCipher)' : cv.first.values.first}');
+      final sv = mem.select('SELECT sqlite_version() AS v;');
+      diag.writeln('sqlite: ${sv.first.values.first}');
+      mem.dispose();
+    } catch (e) {
+      diag.writeln('cipher_version error: $e');
+    }
+    lastMigrationDiagnostics = diag.toString();
+
     // Step 1: First, try to open the database WITHOUT any encryption key
     // If this succeeds, the database is unencrypted and needs migration
     sqlite3.Database? testPlainDb;
@@ -713,31 +747,43 @@ class LocalSqlDataStore extends _$LocalSqlDataStore {
       if (kDebugMode) {
         print('Cannot read database without key (likely encrypted): $e');
       }
+      diag.writeln('open without key: $e');
+      lastMigrationDiagnostics = diag.toString();
     }
 
     // Step 2: If database is not unencrypted, verify it's encrypted with our key
     if (!isUnencrypted) {
-      sqlite3.Database? testEncDb;
-      try {
-        testEncDb = sqlite3.sqlite3.open(dbFile.path);
-        testEncDb.execute(_sqlCipherKeyPragma(encryptionKey));
-        // Verify we can read with this key
-        testEncDb.execute('SELECT count(*) FROM sqlite_master;');
-        testEncDb.dispose();
+      // LAB: two attempts with a busy timeout. A lock by another connection
+      // is not a key mismatch.
+      Object? lastError;
+      for (var attempt = 1; attempt <= 2; attempt++) {
+        sqlite3.Database? testEncDb;
+        try {
+          testEncDb = sqlite3.sqlite3.open(dbFile.path);
+          testEncDb.execute(_sqlCipherKeyPragma(encryptionKey));
+          testEncDb.execute('PRAGMA busy_timeout = 5000;');
+          // Verify we can read with this key
+          testEncDb.execute('SELECT count(*) FROM sqlite_master;');
+          testEncDb.dispose();
 
-        if (kDebugMode) {
-          print('Database is already encrypted with the correct key, no migration needed');
+          if (kDebugMode) {
+            print('Database is already encrypted with the correct key, no migration needed');
+          }
+          return DatabaseMigrationResult.noMigrationNeeded;
+        } catch (e) {
+          testEncDb?.dispose();
+          lastError = e;
+          diag.writeln('open with key, attempt $attempt: $e');
+          lastMigrationDiagnostics = diag.toString();
+          await Future<void>.delayed(const Duration(seconds: 1));
         }
-        return DatabaseMigrationResult.noMigrationNeeded;
-      } catch (e) {
-        testEncDb?.dispose();
-        if (kDebugMode) {
-          print('Database encrypted with different key or corrupted: $e');
-        }
-        // Database is encrypted with a different key or corrupted
-        // Return keyMismatch so the caller can show an error to the user
-        return DatabaseMigrationResult.keyMismatch;
       }
+      if (kDebugMode) {
+        print('Database encrypted with different key or corrupted: $lastError');
+      }
+      // Database is encrypted with a different key or corrupted
+      // Return keyMismatch so the caller can show an error to the user
+      return DatabaseMigrationResult.keyMismatch;
     }
 
     // Step 3: Perform migration from unencrypted to encrypted
@@ -791,6 +837,8 @@ class LocalSqlDataStore extends _$LocalSqlDataStore {
       if (kDebugMode) {
         print('Database migration failed: $e');
       }
+      diag.writeln('migration to encrypted failed: $e');
+      lastMigrationDiagnostics = diag.toString();
       return DatabaseMigrationResult.migrationFailed;
     }
   }
@@ -802,6 +850,12 @@ class LocalSqlDataStore extends _$LocalSqlDataStore {
       final dbFolder = await getApplicationDocumentsDirectory();
       final dbFile = File(p.join(dbFolder.path, 'db.sqlite'));
 
+      for (final suffix in ['-wal', '-shm']) {
+        final side = File('${dbFile.path}$suffix');
+        if (await side.exists()) {
+          await side.delete();
+        }
+      }
       if (await dbFile.exists()) {
         await dbFile.delete();
         if (kDebugMode) {

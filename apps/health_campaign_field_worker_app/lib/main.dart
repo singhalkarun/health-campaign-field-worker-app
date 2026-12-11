@@ -94,6 +94,9 @@ void main() async {
   // Handle key mismatch - show error and delete database
   if (migrationResult == DatabaseMigrationResult.keyMismatch) {
     runApp(DatabaseErrorApp(
+      details: '${LocalSqlDataStore.lastMigrationDiagnostics}'
+          'key created in this launch: ${LocalSecureStore.dbKeyCreatedThisLaunch}\n'
+          'first launch flag: ${AppSharedPreferences().isFirstLaunch}',
       onRetry: () async {
         // Delete the inaccessible database
         await LocalSqlDataStore.deleteDatabase();

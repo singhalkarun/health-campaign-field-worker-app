@@ -9,14 +9,17 @@ import '../utils/i18_key_constants.dart';
 /// This means the database is encrypted with a different key and data cannot be recovered.
 class DatabaseErrorApp extends StatefulWidget {
   final Future<void> Function() onRetry;
+  final String details;
 
-  const DatabaseErrorApp({super.key, required this.onRetry});
+  const DatabaseErrorApp({super.key, required this.onRetry, this.details = ''});
 
   @override
   State<DatabaseErrorApp> createState() => _DatabaseErrorAppState();
 }
 
 class _DatabaseErrorAppState extends State<DatabaseErrorApp> {
+  String _resetState = '';
+
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
@@ -54,6 +57,32 @@ class _DatabaseErrorAppState extends State<DatabaseErrorApp> {
                     ),
                     textAlign: TextAlign.center,
                   ),
+                  const SizedBox(height: spacer4),
+                  SelectableText(
+                    'Lab diagnostics:\n${widget.details}',
+                    style: const TextStyle(fontSize: 11, fontFamily: 'Courier'),
+                  ),
+                  const SizedBox(height: spacer4),
+                  DigitButton(
+                    label: 'Reset local data',
+                    type: DigitButtonType.secondary,
+                    size: DigitButtonSize.medium,
+                    capitalizeLetters: false,
+                    onPressed: () async {
+                      setState(() => _resetState = 'Reset in progress...');
+                      try {
+                        await widget.onRetry();
+                        setState(() => _resetState =
+                            'Local data removed. Close the app (swipe it away) and open it again.');
+                      } catch (e) {
+                        setState(() => _resetState = 'Reset failed: $e');
+                      }
+                    },
+                  ),
+                  if (_resetState.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Text(_resetState, textAlign: TextAlign.center),
+                  ],
                   const SizedBox(height: spacer6),
                   DigitButton(
                     label: const DatabaseError().closeAppButton,

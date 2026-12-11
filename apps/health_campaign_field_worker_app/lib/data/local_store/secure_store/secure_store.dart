@@ -22,6 +22,8 @@ class LocalSecureStore {
   static const manualSyncKey = 'manualSyncKey';
   static const selectedProjectTypeKey = 'selectedProjectType';
   static const dbEncryptionKeyKey = 'dbEncryptionKey';
+  /// LAB DIAGNOSTICS: true if this launch found no key and made a new one.
+  static bool dbKeyCreatedThisLaunch = false;
   static const currentFaceUserIdKey = 'currentFaceUserId';
   static const faceEnrollmentCompleteKey = 'faceEnrollmentComplete';
   static const isFaceGatePassedKey = 'isFaceGatePassed';
@@ -412,6 +414,7 @@ class LocalSecureStore {
   Future<String> getOrCreateDbEncryptionKey() async {
     String? key = await storage.read(key: dbEncryptionKeyKey);
     if (key == null) {
+      dbKeyCreatedThisLaunch = true;
       key = _generateEncryptionKey();
       await storage.write(key: dbEncryptionKeyKey, value: key);
     }
