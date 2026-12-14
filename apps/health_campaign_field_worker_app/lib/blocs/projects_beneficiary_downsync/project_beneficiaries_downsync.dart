@@ -49,6 +49,15 @@ class BeneficiaryDownSyncBloc
   final LocalRepository<ServiceModel, ServiceSearchModel>
       serviceLocalRepository;
 
+  /// Lab test build: text of the last failure, shown in the failure dialog.
+  static String? lastError;
+
+  static void _recordError(Object e, StackTrace st) {
+    final frames = st.toString().split('\n').take(4).join(' | ');
+    final text = '$e @ $frames';
+    lastError = text.length > 700 ? text.substring(0, 700) : text;
+  }
+
   BeneficiaryDownSyncBloc({
     required this.individualLocalRepository,
     required this.downSyncRemoteRepository,
@@ -104,7 +113,8 @@ class BeneficiaryDownSyncBloc
         event.boundaries,
         event.pendingSyncCount,
       ));
-    } catch (e) {
+    } catch (e, st) {
+      _recordError(e, st);
       emit(const BeneficiaryDownSyncState.resetState());
       emit(const BeneficiaryDownSyncState.totalCountCheckFailed());
     }
@@ -152,6 +162,7 @@ class BeneficiaryDownSyncBloc
           {event.boundaryCode: serverTotalCount},
         ));
       } else {
+        lastError = 'count call returned an empty response';
         await LocalSecureStore.instance.setManualSyncTrigger(false);
         emit(const BeneficiaryDownSyncState.resetState());
         emit(const BeneficiaryDownSyncState.totalCountCheckFailed());
@@ -287,7 +298,8 @@ class BeneficiaryDownSyncBloc
             break; // If offset is greater than or equal to totalCount, exit the loop
           }
         }
-      } catch (e) {
+      } catch (e, st) {
+        _recordError(e, st);
         await LocalSecureStore.instance.setManualSyncTrigger(false);
         emit(const BeneficiaryDownSyncState.failed());
       }
@@ -349,7 +361,8 @@ class BeneficiaryDownSyncBloc
         event.batchSize,
         boundaryCounts,
       ));
-    } catch (e) {
+    } catch (e, st) {
+      _recordError(e, st);
       await LocalSecureStore.instance.setManualSyncTrigger(false);
       emit(const BeneficiaryDownSyncState.resetState());
       emit(const BeneficiaryDownSyncState.totalCountCheckFailed());
@@ -505,7 +518,8 @@ class BeneficiaryDownSyncBloc
       // download finished before navigating to the acknowledgement page.
       await Future.delayed(const Duration(milliseconds: 800));
       emit(BeneficiaryDownSyncState.multiBoundarySuccess(completedResults));
-    } catch (e) {
+    } catch (e, st) {
+      _recordError(e, st);
       await LocalSecureStore.instance.setManualSyncTrigger(false);
       emit(const BeneficiaryDownSyncState.failed());
     }
@@ -520,7 +534,7 @@ class BeneficiaryDownSyncBloc
     Map<String, dynamic> storedData = {};
 
     // Get the Downloads directory
-    final downloadsDirectory = await getDownloadsDirectory();
+    final downloadsDirectory = await getDownSyncDirectory();
     if (downloadsDirectory == null) {
       if (kDebugMode) {
         print("Downloads directory is not available.");

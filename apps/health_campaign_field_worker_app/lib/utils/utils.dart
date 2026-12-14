@@ -263,8 +263,13 @@ void showDownloadDialog(
             size: spacer8,
             color: Theme.of(context).colorTheme.alert.error,
           ),
-          description: AppLocalizations.of(context)
-              .translate(i18.common.coreCommonFailedToCheckDataDesc),
+          description: [
+            AppLocalizations.of(context)
+                .translate(i18.common.coreCommonFailedToCheckDataDesc),
+            // Lab test build: show the cause of the failure.
+            if (BeneficiaryDownSyncBloc.lastError != null)
+              'Lab diagnostics: ${BeneficiaryDownSyncBloc.lastError}',
+          ].join('\n\n'),
           onCrossTap: () {
             Navigator.of(context, rootNavigator: true).pop();
             context.read<BeneficiaryDownSyncBloc>().add(
@@ -782,8 +787,17 @@ void attemptSyncUp(BuildContext context) async {
   }
 }
 
+/// Directory for the down-sync file.
+/// iOS: the app cannot create `<container>/Downloads`, so use Documents.
+Future<Directory?> getDownSyncDirectory() async {
+  if (Platform.isIOS) {
+    return getApplicationDocumentsDirectory();
+  }
+  return getDownloadsDirectory();
+}
+
 Future<File> getDownSyncFilePath() async {
-  final downloadsDirectory = await getDownloadsDirectory();
+  final downloadsDirectory = await getDownSyncDirectory();
   final file = File('${downloadsDirectory!.path}/down_sync_data.json');
 
   return file;
