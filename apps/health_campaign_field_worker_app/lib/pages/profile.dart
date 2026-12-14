@@ -159,7 +159,9 @@ class _ProfilePageState extends LocalizedState<ProfilePage> {
                                   final isOnline = connectivityResult
                                           .contains(ConnectivityResult.wifi) ||
                                       connectivityResult
-                                          .contains(ConnectivityResult.mobile);
+                                          .contains(ConnectivityResult.mobile) ||
+      // Ethernet: Android in a container (redroid) and wired devices.
+      connectivityResult.contains(ConnectivityResult.ethernet);
 
                                   if (!isOnline) {
                                     if (context.mounted) {

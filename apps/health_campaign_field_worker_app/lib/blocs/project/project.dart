@@ -192,7 +192,9 @@ class ProjectBloc extends Bloc<ProjectEvent, ProjectState> {
     );
 
     final isOnline = connectivityResult.contains(ConnectivityResult.wifi) ||
-        connectivityResult.contains(ConnectivityResult.mobile);
+        connectivityResult.contains(ConnectivityResult.mobile) ||
+      // Ethernet: Android in a container (redroid) and wired devices.
+      connectivityResult.contains(ConnectivityResult.ethernet);
     final selectedProject = await localSecureStore.selectedProject;
     final isProjectSetUpComplete = await localSecureStore
         .isProjectSetUpComplete(selectedProject?.id ?? "noProjectId");

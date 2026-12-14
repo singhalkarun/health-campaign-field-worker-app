@@ -109,7 +109,9 @@ performBackgroundService({
   final connectivityResult = await (Connectivity().checkConnectivity());
 
   final isOnline = connectivityResult.contains(ConnectivityResult.wifi) ||
-      connectivityResult.contains(ConnectivityResult.mobile);
+      connectivityResult.contains(ConnectivityResult.mobile) ||
+      // Ethernet: Android in a container (redroid) and wired devices.
+      connectivityResult.contains(ConnectivityResult.ethernet);
   final service = FlutterBackgroundService();
   var isRunning = await service.isRunning();
 
@@ -667,7 +669,9 @@ void attemptSyncUp(BuildContext context) async {
   // Check for internet connectivity first
   final connectivityResult = await Connectivity().checkConnectivity();
   final isOnline = connectivityResult.contains(ConnectivityResult.wifi) ||
-      connectivityResult.contains(ConnectivityResult.mobile);
+      connectivityResult.contains(ConnectivityResult.mobile) ||
+      // Ethernet: Android in a container (redroid) and wired devices.
+      connectivityResult.contains(ConnectivityResult.ethernet);
 
   if (!isOnline) {
     if (context.mounted) {

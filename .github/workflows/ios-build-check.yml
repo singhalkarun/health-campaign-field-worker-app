@@ -3,9 +3,9 @@ name: 'iOS build check (no codesign)'
 # Compile check only. The build has no code signature, thus it cannot be installed.
 # Same Flutter version, dependency overrides and .env values as "Build APK with your Environment".
 
+# iOS work stopped on 14 Dec 2026. Start this workflow manually when it is necessary.
 on:
-  push:
-    branches: ['ios-build-check']
+  workflow_dispatch:
 
 jobs:
   build:

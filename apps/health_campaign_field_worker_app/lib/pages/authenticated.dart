@@ -209,7 +209,9 @@ class _AuthenticatedPageWrapperState extends State<AuthenticatedPageWrapper>
 
   void _handleConnectivityChange(List<ConnectivityResult> result) {
     final isOnline = result.contains(ConnectivityResult.wifi) ||
-        result.contains(ConnectivityResult.mobile);
+        result.contains(ConnectivityResult.mobile) ||
+      // Ethernet: Android in a container (redroid) and wired devices.
+      result.contains(ConnectivityResult.ethernet);
     final isOffline = !isOnline;
 
     if (isOffline && !_isOfflineDialogShowing && mounted) {
