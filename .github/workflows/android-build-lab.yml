@@ -1,0 +1,73 @@
+name: 'Android APK for the lab (hcm-lab.digit.org)'
+
+# Release APK for all ABIs (arm, arm64, x86_64). The x86_64 part lets the APK run in redroid on an x86 server.
+# The release build uses the debug signing key (see android/app/build.gradle), thus the workflow needs no secrets.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['ios-build-check']
+    paths-ignore: ['**/ios/**', '.github/workflows/ios-build-check.yml']
+
+jobs:
+  build:
+    name: Build APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+        with:
+          submodules: true
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'zulu'
+          java-version: '17'
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.22.2'
+          channel: 'stable'
+          cache: true
+
+      - name: Create Environment Configuration
+        run: |
+          cat > apps/health_campaign_field_worker_app/.env << EOF
+          BASE_URL="https://hcm-lab.digit.org/"
+          MDMS_API_PATH="mdms-v2/v2/_search"
+          TENANT_ID="demo"
+          ACTIONS_API_PATH="access/v1/actions/mdms/_get"
+          HIERARCHY_TYPE="ADMIN"
+          ENV_NAME="DEV"
+          SYNC_DOWN_RETRY_COUNT=3
+          RETRY_TIME_INTERVAL=5
+          CONNECT_TIMEOUT=120000
+          RECEIVE_TIMEOUT=120000
+          SEND_TIMEOUT=120000
+          CHECK_BANDWIDTH_API="/health-project/check/bandwidth"
+          EOF
+
+      - name: Install Project Dependencies
+        working-directory: apps/health_campaign_field_worker_app
+        run: flutter pub get
+
+      - name: Generate Code
+        working-directory: apps/health_campaign_field_worker_app
+        run: dart run build_runner build --delete-conflicting-outputs
+
+      - name: Build APK (release, all ABIs)
+        working-directory: apps/health_campaign_field_worker_app
+        run: |
+          flutter build apk --release
+          cp build/app/outputs/flutter-apk/app-release.apk "$RUNNER_TEMP/hcm-lab.apk"
+          unzip -l "$RUNNER_TEMP/hcm-lab.apk" | grep -E "lib/[^/]+/libflutter.so"
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: hcm-lab-apk
+          path: ${{ runner.temp }}/hcm-lab.apk
+          retention-days: 30
